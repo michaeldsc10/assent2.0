@@ -1586,7 +1586,7 @@ export default function Despesas() {
   const [filtroStatus, setFiltroStatus] = useState("todas");
   const [filtroCategoria, setFiltroCategoria] = useState("todas");
   const [filtroPeriodo, setFiltroPeriodo] = useState("mes");
-  const [ordem, setOrdem] = useState(null); // { campo: "id" | "categoria", dir: "asc" | "desc" } | null
+  const [ordem, setOrdem] = useState(null); // { campo: "id" | "descricao" | "categoria" | "valor" | "vencimento" | "pagamento", dir: "asc" | "desc" } | null
   const [periodoCustom, setPeriodoCustom] = useState({ inicio: "", fim: "" });
 
   // ── Multi-tenant ──
@@ -1987,19 +1987,35 @@ export default function Despesas() {
     // Ordenação (clique: asc → desc → sem ordem)
     if (ordem) {
       const sinal = ordem.dir === "asc" ? 1 : -1;
+      const campoData = { vencimento: "vencimento", pagamento: "dataPagamento" };
+      const dataDe = (d, campo) => parseDate(d[campoData[campo]]);
+
       const cmpId = (a, b) =>
         String(a.idShow || a.id).localeCompare(String(b.idShow || b.id), "pt-BR", { numeric: true });
-      const cmpCat = (a, b) =>
-        String(a.categoria || "").localeCompare(String(b.categoria || ""), "pt-BR", { sensitivity: "base" });
+      const cmpTexto = (campo) => (a, b) =>
+        String(a[campo] || "").localeCompare(String(b[campo] || ""), "pt-BR", { sensitivity: "base" });
+      const cmpData = (campo) => (a, b) => dataDe(a, campo) - dataDe(b, campo);
+
+      const comparadores = {
+        id: cmpId,
+        descricao: cmpTexto("descricao"),
+        categoria: cmpTexto("categoria"),
+        valor: (a, b) => (Number(a.valor) || 0) - (Number(b.valor) || 0),
+        vencimento: cmpData("vencimento"),
+        pagamento: cmpData("pagamento"),
+      };
+      // sem categoria / sem data: sempre no fim, independente da direção
+      const semValor = (d) =>
+        ordem.campo === "categoria" ? !d.categoria
+        : (ordem.campo === "vencimento" || ordem.campo === "pagamento") ? !dataDe(d, ordem.campo)
+        : false;
+      const comparar = comparadores[ordem.campo];
 
       lista = [...lista].sort((a, b) => {
-        if (ordem.campo === "categoria") {
-          // despesas sem categoria sempre no fim
-          if (!a.categoria && b.categoria) return 1;
-          if (a.categoria && !b.categoria) return -1;
-          return sinal * cmpCat(a, b) || cmpId(a, b);
-        }
-        return sinal * cmpId(a, b);
+        const na = semValor(a), nb = semValor(b);
+        if (na !== nb) return na ? 1 : -1;
+        if (na) return cmpId(a, b);
+        return sinal * comparar(a, b) || cmpId(a, b);
       });
     }
 
@@ -2224,19 +2240,23 @@ export default function Despesas() {
         <div className="sort-bar">
           <span>Ordenar</span>
           <SortBtn campo="id">ID</SortBtn>
+          <SortBtn campo="descricao">Descrição</SortBtn>
           <SortBtn campo="categoria">Categoria</SortBtn>
+          <SortBtn campo="valor">Valor</SortBtn>
+          <SortBtn campo="vencimento">Venc.</SortBtn>
+          <SortBtn campo="pagamento">Pag.</SortBtn>
         </div>
 
         {/* Cabeçalho */}
         <div className="desp-row desp-row-head">
           <span><SortBtn campo="id">ID</SortBtn></span>
-          <span>Descrição</span>
+          <span><SortBtn campo="descricao">Descrição</SortBtn></span>
           <span><SortBtn campo="categoria">Categoria</SortBtn></span>
-          <span>Valor</span>
-          <span><span className="no-mobile">Vencimento</span><span className="only-mobile">Venc.</span></span>
+          <span><SortBtn campo="valor">Valor</SortBtn></span>
+          <span><SortBtn campo="vencimento"><span className="no-mobile">Vencimento</span><span className="only-mobile">Venc.</span></SortBtn></span>
           <span>Status</span>
           <span>Fornecedor</span>
-          <span>Pagamento</span>
+          <span><SortBtn campo="pagamento">Pagamento</SortBtn></span>
           <span style={{ textAlign: "right" }}>Ações</span>
         </div>
 
