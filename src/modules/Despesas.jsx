@@ -381,7 +381,7 @@ const CSS = `
 
   .desp-id    { font-family: 'Sora', sans-serif; font-size: 11px; color: var(--gold); font-weight: 500; }
   .desp-desc  { color: var(--text); font-size: 13px; font-weight: 500; }
-  .desp-desc-obs { font-size: 11px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .desp-desc-obs { font-size: 11px; color: var(--text-3); margin-top: 2px; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 220px; }
   .desp-valor { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 600; color: var(--text); }
   .desp-actions { display: flex; align-items: center; gap: 4px; justify-content: flex-end; }
 
@@ -1035,11 +1035,13 @@ await onSave(dados);
           {/* Observação */}
           <div className="form-group" style={{ marginTop: 14, marginBottom: 0 }}>
             <label className="form-label">Observação</label>
-            <input
+            <textarea
               className="form-input"
+              rows={3}
               value={form.observacao}
               onChange={e => set("observacao", e.target.value)}
               placeholder="Opcional"
+              style={{ resize: "vertical", minHeight: 70, fontFamily: "inherit" }}
             />
           </div>
 
@@ -1346,7 +1348,7 @@ function ModalDetalhes({ despesa, onEditar, onPagar, onDesfazer, onDeletar, pode
             {d.observacao && (
               <div className="det-grid-full">
                 <div className="det-item-label">Observação</div>
-                <div className="det-item-val" style={{ color: "var(--text-2)" }}>{d.observacao}</div>
+                <div className="det-item-val" style={{ color: "var(--text-2)", whiteSpace: "pre-wrap" }}>{d.observacao}</div>
               </div>
             )}
           </div>
