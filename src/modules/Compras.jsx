@@ -546,7 +546,7 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
   const isEdit = !!compra;
 
   const [form, setForm] = useState({
-    fornecedorId:    compra?.fornecedorId    || "",
+    fornecedorNome:  compra && getNomeFornecedor(compra, fornecedores) !== "—" ? getNomeFornecedor(compra, fornecedores) : "",
     data:            compra?.data            || hojeISO(),
     /* status no form: apenas "pago" ou "pendente".
        "cancelado" é atribuído somente via ação de cancelamento. */
@@ -660,7 +660,6 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
 
   const validar = () => {
     const e = {};
-    if (!form.fornecedorId)    e.fornecedorId = "Selecione o fornecedor.";
     if (!form.data)            e.data         = "Data é obrigatória.";
     if (!form.metodoPagamento) e.metodoPagamento = "Selecione o método.";
     if (precisaVencimento && !form.vencimento) e.vencimento = "Informe o vencimento.";
@@ -692,7 +691,13 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
     setSalvando(true);
 
     try {
-      const forn      = fornecedores.find(f => f.id === form.fornecedorId);
+      const nomeDigitado = form.fornecedorNome.trim();
+      const forn         = nomeDigitado
+        ? fornecedores.find(f => (f.nome || "").trim().toLowerCase() === nomeDigitado.toLowerCase())
+        : null;
+      const fornecedorId        = forn?.id || "";
+      const fornecedorNomeLivre = forn ? null : (nomeDigitado || null);
+      const nomeFornecedor      = forn?.nome || nomeDigitado || "Fornecedor";
       const now       = new Date().toISOString();
       const itensFinais = itens.map(it => ({
         insumoId:      it.insumoId,
@@ -704,8 +709,8 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
       }));
 
       const compraData = {
-        fornecedorId:    form.fornecedorId,
-        // fornecedorNome NÃO é salvo — resolvido em runtime via lookup (v2.2)
+        fornecedorId,
+        fornecedorNome:  fornecedorNomeLivre,
         data:            form.data,
         itens:           itensFinais,
         valorTotal,
@@ -725,7 +730,7 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
       if (isEdit) {
         /* Edição: atualiza apenas a doc de compra (sem recriar movimentações/despesas) */
         await updateDoc(doc(collection(db, "users", uid, "compras"), compra.id), compraData);
-        await logAction({ tenantUid: uid, nomeUsuario, cargo, acao: LOG_ACAO.EDITAR, modulo: LOG_MODULO.COMPRAS, descricao: `Editou Compra de ${forn?.nome || compraData.fornecedorId}` });
+        await logAction({ tenantUid: uid, nomeUsuario, cargo, acao: LOG_ACAO.EDITAR, modulo: LOG_MODULO.COMPRAS, descricao: `Editou Compra de ${nomeFornecedor}` });
       } else {
         /* Criação: writeBatch atômico */
         const batch = writeBatch(db);
@@ -746,7 +751,7 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
             unidade:       it.unidade,
             motivo:        "compra",
             compraId,
-            fornecedorId:  form.fornecedorId,
+            fornecedorId,
             valorUnitario: it.valorUnitario,
             data:          form.data,
             observacao:    form.observacao.trim(),
@@ -771,8 +776,8 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
         let cnt = (userSnap.exists() ? userSnap.data().despesaIdCnt : 0) || 0;
 
         const despesaBase = {
-          fornecedorId:    form.fornecedorId,
-          // fornecedorNome omitido — resolvido em runtime no módulo Despesas via fornecedorId
+          fornecedorId,
+          fornecedorNome:  fornecedorNomeLivre,
           metodoPagamento: form.metodoPagamento,
           categoria:       "Compras",
           origem:          "compra",
@@ -822,7 +827,7 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
           batch.set(despRef, {
             ...despesaBase,
             idShow,
-            descricao:      `Compra — ${forn?.nome || "Fornecedor"} (Cartão de Crédito)`,
+            descricao:      `Compra — ${nomeFornecedor} (Cartão de Crédito)`,
             valor:          valorTotal,
             valorTotal,
             data:           form.data,
@@ -845,7 +850,7 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
           batch.set(despRef, {
             ...despesaBase,
             idShow,
-            descricao:      `Compra — ${forn?.nome || "Fornecedor"}`,
+            descricao:      `Compra — ${nomeFornecedor}`,
             valor:          valorTotal,
             valorTotal,
             data:           form.data,
@@ -868,7 +873,7 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
           batch.set(despRef, {
             ...despesaBase,
             idShow,
-            descricao:      `Compra — ${forn?.nome || "Fornecedor"}`,
+            descricao:      `Compra — ${nomeFornecedor}`,
             valor:          valorTotal,
             valorTotal,
             data:           form.data,
@@ -923,15 +928,15 @@ function ModalNovaCompra({ compra, fornecedores, insumos, uid, onClose, onSaved,
           {/* Fornecedor + Data */}
           <div className="form-row">
             <div className="form-group">
-              <label className="form-label">Fornecedor <span className="form-label-req">*</span></label>
-              <select className={`form-input${erros.fornecedorId?" err":""}`}
-                value={form.fornecedorId} onChange={e => set("fornecedorId", e.target.value)}>
-                <option value="">Selecione...</option>
+              <label className="form-label">Fornecedor</label>
+              <input className="form-input" list="cp-fornecedores-list"
+                placeholder="Selecione ou digite o nome..."
+                value={form.fornecedorNome} onChange={e => set("fornecedorNome", e.target.value)} />
+              <datalist id="cp-fornecedores-list">
                 {fornecedores.filter(f => f.status !== "inativo").map(f =>
-                  <option key={f.id} value={f.id}>{f.nome}</option>
+                  <option key={f.id} value={f.nome} />
                 )}
-              </select>
-              {erros.fornecedorId && <div className="form-error">{erros.fornecedorId}</div>}
+              </datalist>
             </div>
             <div className="form-group">
               <label className="form-label">Data da Compra <span className="form-label-req">*</span></label>
