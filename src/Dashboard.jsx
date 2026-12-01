@@ -1273,6 +1273,25 @@ const CSS = `
     gap: 10px;
     margin-bottom: 22px;
   }
+  .db-saldo {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 16px 20px; margin-bottom: 10px; min-width: 0;
+    background: var(--s1); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .db-saldo-info { min-width: 0; }
+  .db-saldo-label {
+    font-size: 9px; font-weight: 600; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--text-3); margin-bottom: 8px;
+  }
+  .db-saldo-val {
+    font-family: var(--font-mono); font-size: 26px; font-weight: 600;
+    line-height: 1; letter-spacing: -0.02em; white-space: nowrap;
+  }
+  .db-saldo-sub { font-size: 10px; color: var(--text-3); margin-top: 7px; }
+  .db-saldo-ico {
+    width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+  }
   .db-kpi-card {
     padding: 20px 20px 16px;
     position: relative;
@@ -3900,6 +3919,20 @@ const { filtrarNav, podeVer, podeCriar, podeEditar, podeExcluir, cargo, isAdmin 
         <div className="db-page">
         <DbErrorBoundary key={`${period}-${dashView}`}>
         {dashView === "charts" ? renderChartsView() : (<>
+
+          {/* ── SALDO ATUAL (acumulado, não zera por período) ── */}
+          <div className="db-saldo" data-tour="saldo-atual">
+            <div className="db-saldo-info">
+              <div className="db-saldo-label">Saldo atual</div>
+              <div className="db-saldo-val" style={{ color: (dash.saldoAtual || 0) >= 0 ? "var(--green)" : "var(--red)" }}>
+                <Val v={fmtR$(dash.saldoAtual || 0)} loading={dash.loading} />
+              </div>
+              <div className="db-saldo-sub">Desde o início · entradas − saídas · independe do período</div>
+            </div>
+            <div className="db-saldo-ico" style={{ background: (dash.saldoAtual || 0) >= 0 ? "var(--green-d)" : "var(--red-d)", color: (dash.saldoAtual || 0) >= 0 ? "var(--green)" : "var(--red)" }}>
+              <Wallet size={20} />
+            </div>
+          </div>
 
           {/* ── KPI BAR ── */}
           <div className="db-kpi-strip">

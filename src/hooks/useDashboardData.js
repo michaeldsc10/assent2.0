@@ -173,12 +173,14 @@ export function useDashboardData(uid, period = "Este mês", customRange = null) 
       receitaBruta: 0, custoTotal: 0, lucroLiquido: 0, margem: 0,
       numVendas: 0, ticketMedio: 0, projecao: 0,
       numClientes: 0, numProdutos: 0, numServicos: 0,
-      totalAReceber: 0, valorDespesasPagas: 0,
+      totalAReceber: 0, valorDespesasPagas: 0, saldoAtual: 0,
       despesasVencidas: 0, despesasAVencer: 0, despesasPendentes: 0, despesasPagasMes: 0,
       faturamentoPorDia: [], mixData: [{ name: "Produtos", value: 50 }, { name: "Serviços", value: 50 }],
       topProdutos: [], topClientes: [], ultimasVendas: [],
     };
-    const { vendas, clientes, produtos, servicos, despesas, aReceber } = raw;
+    const { clientes, produtos, servicos, despesas, aReceber } = raw;
+    /* Vendas canceladas ficam salvas com status "cancelada": não são receita. */
+    const vendas = raw.vendas.filter((v) => v.status !== "cancelada");
     const { start: periodStart, end: periodEnd } = getPeriodBounds(period, customRange);
     const now  = new Date();
     const in30 = new Date(now.getTime() + 30 * 86_400_000);
@@ -244,6 +246,22 @@ export function useDashboardData(uid, period = "Este mês", customRange = null) 
       .reduce((s, d) => s + (d.status === "parcial" ? (Number(d.valorPago) || 0) : (Number(d.valor) || 0)), 0);
 
     const custoTotal = totalDespesasPeriodo;
+
+    /* ── Saldo atual: acumulado desde o início, SEM filtro de período ──
+       Mesmas regras de caixa de receitaBruta/custoTotal. */
+    const entradasVendasAll = vendas.reduce(
+      (s, v) => s + Math.max(0, (Number(v.total) || 0) - (arPorVenda[v.id] || 0)), 0
+    );
+    const entradasARAll = aReceber.reduce((s, r) => {
+      if (Array.isArray(r.historicoPagamentos) && r.historicoPagamentos.length > 0) {
+        return s + r.historicoPagamentos.reduce((acc, p) => acc + (Number(p.valor) || 0), 0);
+      }
+      return s + (Number(r.valorPago) || 0);
+    }, 0);
+    const saidasAll = despesas
+      .filter((d) => d.status === "pago" || d.status === "parcial")
+      .reduce((s, d) => s + (d.status === "parcial" ? (Number(d.valorPago) || 0) : (Number(d.valor) || 0)), 0);
+    const saldoAtual = entradasVendasAll + entradasARAll - saidasAll;
     const lucroLiquido = receitaBruta - custoTotal;
     const margem =
       receitaBruta > 0 ? (lucroLiquido / receitaBruta) * 100 : 0;
@@ -439,6 +457,7 @@ export function useDashboardData(uid, period = "Este mês", customRange = null) 
       /* Financeiro */
       totalAReceber,
       valorDespesasPagas,
+      saldoAtual,
       /* Despesas por status */
       despesasVencidas:   despesasVencidas.length,
       despesasAVencer:    despesasAVencer.length,

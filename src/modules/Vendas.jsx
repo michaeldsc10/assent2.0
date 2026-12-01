@@ -2118,6 +2118,20 @@ function ModalDetalheVenda({ venda, empresa, onClose, onEditar, onCancelar, onEx
 /* ══════════════════════════════════════════════════
    MODAL: Confirmar Cancelamento de Venda
    ══════════════════════════════════════════════════ */
+/* Remove do historicoPagamentos o recebimento de mesmo valor (o mais recente),
+   para o pagamento revertido não continuar contando como entrada. */
+function removerPagamentoHistorico(historico, valor) {
+  if (!Array.isArray(historico) || historico.length === 0) return null;
+  const novo = [...historico];
+  for (let i = novo.length - 1; i >= 0; i--) {
+    if (Math.abs(Number(novo[i]?.valor || 0) - Number(valor || 0)) < 0.01) {
+      novo.splice(i, 1);
+      return novo;
+    }
+  }
+  return novo;
+}
+
 function ModalCancelarVenda({ venda, onConfirm, onClose }) {
   const [cancelando, setCancelando] = useState(false);
   const mountedRef = useRef(true);
@@ -2783,6 +2797,7 @@ useEffect(() => {
         if (arSnap.exists()) {
           const ar             = arSnap.data();
           const valorRevertido = Number(deletando.total || deletando.valorRecebido || 0);
+          const histNovo       = removerPagamentoHistorico(ar.historicoPagamentos, valorRevertido);
           const novoValorPago      = Math.max(0, Number(((ar.valorPago || 0) - valorRevertido).toFixed(2)));
           const novoValorRestante  = Math.min(
             Number(ar.valorTotal || 0),
@@ -2802,6 +2817,7 @@ useEffect(() => {
             valorRestante:   novoValorRestante,
             status:          novoStatus,
             dataAtualizacao: new Date().toISOString(),
+            ...(histNovo ? { historicoPagamentos: histNovo } : {}),
           });
         }
       } catch (err) {
@@ -2880,6 +2896,7 @@ useEffect(() => {
         if (arSnap.exists()) {
           const ar             = arSnap.data();
           const valorRevertido = Number(excluindoDef.total || excluindoDef.valorRecebido || 0);
+          const histNovo       = removerPagamentoHistorico(ar.historicoPagamentos, valorRevertido);
           const novoValorPago      = Math.max(0, Number(((ar.valorPago || 0) - valorRevertido).toFixed(2)));
           const novoValorRestante  = Math.min(
             Number(ar.valorTotal || 0),
@@ -2896,6 +2913,7 @@ useEffect(() => {
             valorRestante:   novoValorRestante,
             status:          novoStatus,
             dataAtualizacao: new Date().toISOString(),
+            ...(histNovo ? { historicoPagamentos: histNovo } : {}),
           });
         }
       } catch (err) {
