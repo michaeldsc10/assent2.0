@@ -687,7 +687,11 @@ function ModalDetalhes({ conta, onClose }) {
    ══════════════════════════════════════════════════ */
 function ModalFormConta({ conta, onSave, onClose }) {
   const [form, setForm] = useState(
-    conta || {
+    conta ? {
+      ...conta,
+      valorTotal: conta.valorTotal != null ? String(conta.valorTotal).replace(".", ",") : "",
+      valorPago:  conta.valorPago  != null ? String(conta.valorPago).replace(".", ",")  : "0",
+    } : {
       clienteNome: "",
       clienteId: null,
       descricao: "",
@@ -742,7 +746,7 @@ function ModalFormConta({ conta, onSave, onClose }) {
     const e = {};
     if (!form.clienteNome?.trim()) e.clienteNome = "Cliente é obrigatório";
     if (!form.descricao?.trim()) e.descricao = "Descrição é obrigatória";
-    const vt = parseFloat((form.valorTotal || "").replace(",", "."));
+    const vt = parseFloat(String(form.valorTotal ?? "").replace(",", "."));
     if (isNaN(vt) || vt <= 0) e.valorTotal = "Informe um valor maior que zero";
     if (!form.dataVencimento?.trim()) e.dataVencimento = "Data é obrigatória";
     setErros(e);
@@ -752,8 +756,8 @@ function ModalFormConta({ conta, onSave, onClose }) {
   const handleSalvar = async () => {
     if (!validar()) return;
     setSalvando(true);
-    const vt = parseFloat((form.valorTotal || "").replace(",", "."));
-    const vp = parseFloat((form.valorPago || "").replace(",", ".")) || 0;
+    const vt = parseFloat(String(form.valorTotal ?? "").replace(",", "."));
+    const vp = parseFloat(String(form.valorPago ?? "").replace(",", ".")) || 0;
     await onSave({
       ...form,
       valorTotal: vt,
