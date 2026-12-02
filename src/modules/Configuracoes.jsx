@@ -2410,6 +2410,13 @@ function SecaoCargos({ tenantUid }) {
     setSalvando(true);
     try {
       const id = cargo.id || cargo.nome.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "");
+      /* "admin" é reservado (o servidor recusa atribuí-lo a usuários) e id vazio é inválido */
+      if (!id || id === "admin") {
+        setMsg({ tipo: "erro", texto: 'Nome inválido ou reservado. Use outro nome (ex: "Gerente").' });
+        setSalvando(false);
+        setTimeout(() => setMsg(null), 4000);
+        return;
+      }
       await setDoc(doc(db, "users", tenantUid, "cargos", id), {
         nome:       cargo.nome,
         isPadrao:   cargo.isPadrao || false,

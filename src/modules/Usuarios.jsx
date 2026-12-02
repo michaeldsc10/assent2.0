@@ -1321,7 +1321,9 @@ export default function Usuarios() {
       mostrarToast(`Usuário "${nome}" atualizado.`);
     } catch (err) {
       console.error("[Usuarios] Erro ao editar:", err);
-      setErro("Não foi possível salvar as alterações.");
+      const msg = String(err?.message || "");
+      if (msg.includes("Cargo inválido")) setErro("Cargo inválido ou não existe mais. Revise em Configurações > Cargos e Permissões.");
+      else setErro("Não foi possível salvar as alterações.");
     } finally {
       setSalvando(false);
     }
