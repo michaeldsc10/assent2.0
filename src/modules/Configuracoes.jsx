@@ -2409,10 +2409,17 @@ function SecaoCargos({ tenantUid }) {
   const salvarCargo = async (cargo) => {
     setSalvando(true);
     try {
-      const id = cargo.id || cargo.nome.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "");
-      /* "admin" é reservado (o servidor recusa atribuí-lo a usuários) e id vazio é inválido */
-      if (!id || id === "admin") {
-        setMsg({ tipo: "erro", texto: 'Nome inválido ou reservado. Use outro nome (ex: "Gerente").' });
+      const slug = (cargo.nome || "").toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "");
+      /* "admin" é reservado (o servidor recusa atribuí-lo a usuários).
+         Cargo antigo com id "admin" é migrado para um id novo, derivado do nome. */
+      const idReservado = cargo.id === "admin";
+      const id = (cargo.id && !idReservado) ? cargo.id : slug;
+      const erroId =
+        (!id || id === "admin") ? 'Nome inválido ou reservado. Use outro nome (ex: "Gerente").'
+        : (idReservado && cargos.some((c) => c.id === id)) ? "Já existe um cargo com esse nome."
+        : null;
+      if (erroId) {
+        setMsg({ tipo: "erro", texto: erroId });
         setSalvando(false);
         setTimeout(() => setMsg(null), 4000);
         return;
@@ -2424,6 +2431,7 @@ function SecaoCargos({ tenantUid }) {
         cor:        cargo.cor || "#888888",
         permissoes: cargo.permissoes || {},
       }, { merge: true });
+      if (idReservado) await deleteDoc(doc(db, "users", tenantUid, "cargos", "admin"));
       setMsg({ tipo: "ok", texto: "Cargo salvo!" });
       setEditando(null);
     } catch {
